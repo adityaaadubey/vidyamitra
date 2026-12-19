@@ -1,0 +1,413 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file enforces strict owner-isolated access and schema
+// validation for VidyaMitra AI across the following collections:
+//
+// Collection: /users/{userId} (StudentProfile - strictly owner-isolated PII)
+// Document ID: {userId} matching Firebase Auth UID (^[a-zA-Z0-9_\-]+$, 1..128 chars)
+// Fields:
+//   - userId: string (required, immutable, == userId)
+//   - displayName: string (required, 1..100 chars)
+//   - email: string (optional, 3..254 chars) - PII, owner-only read
+//   - language: string (required, enum: 'en' | 'hi' | 'mr')
+//   - grade: string (required, 1..40 chars)
+//   - board: string (required, enum: 'Maharashtra State Board' | 'CBSE' | 'ICSE' | 'Other State Board')
+//   - subjects: list<string> (optional, <= 16 items, each 1..120 chars)
+//   - goal: string (optional, 0..240 chars)
+//   - explanationStyle: string (required, enum: 'simple' | 'detailed' | 'exam')
+//   - fontSize: string (required, enum: 'sm' | 'md' | 'lg')
+//   - theme: string (required, enum: 'light' | 'dark')
+//   - voiceRate: number (optional, 0.5..2.0)
+//   - dailyGoalMinutes: int (optional, 5..720)
+//   - streakDays: int (optional, 0..3650)
+//   - questionsSolved: int (optional, 0..1000000)
+//   - studyMinutes: int (optional, 0..10000000)
+//   - createdAt: timestamp (required, immutable, == request.time on create)
+//   - updatedAt: timestamp (required, == request.time on create/update)
+//
+// Collection: /users/{userId}/conversations/{convId} (Conversation)
+// Document ID: {convId} (^[a-zA-Z0-9_\-]+$, 1..128 chars)
+// Fields:
+//   - userId: string (required, immutable, == userId)
+//   - title: string (required, 1..160 chars)
+//   - mode: string (required, immutable, enum of LearningMode)
+//   - subject: string (required, immutable, 1..80 chars)
+//   - language: string (required, immutable, enum: 'en' | 'hi' | 'mr')
+//   - lastMessage: string (optional, 0..400 chars)
+//   - messageCount: int (required, 0..5000)
+//   - createdAt: timestamp (required, immutable, == request.time on create)
+//   - updatedAt: timestamp (required, == request.time on create/update)
+//
+// Collection: /users/{userId}/conversations/{convId}/messages/{msgId} (Message)
+// Document ID: {msgId} (^[a-zA-Z0-9_\-]+$, 1..128 chars)
+// Fields (append-only, immutable after create):
+//   - userId: string (required, == userId)
+//   - role: string (required, enum: 'user' | 'assistant')
+//   - content: string (required, 1..20000 chars)
+//   - mode: string (required, enum of LearningMode)
+//   - language: string (required, enum: 'en' | 'hi' | 'mr')
+//   - createdAt: timestamp (required, == request.time on create)
+//
+// Collection: /users/{userId}/notes/{noteId} (SavedNote)
+// Document ID: {noteId} (^[a-zA-Z0-9_\-]+$, 1..128 chars)
+// Fields:
+//   - userId: string (required, immutable, == userId)
+//   - title: string (required, 1..160 chars)
+//   - content: string (required, 1..20000 chars)
+//   - subject: string (required, 1..80 chars)
+//   - topic: string (optional, 0..120 chars)
+//   - language: string (required, enum: 'en' | 'hi' | 'mr')
+//   - kind: string (required, enum: 'note' | 'explanation' | 'flashcard' | 'bookmark' | 'whiteboard')
+//   - offlineSaved: bool (required)
+//   - whiteboardJson: string (optional, 0..40000 chars)
+//   - createdAt: timestamp (required, immutable, == request.time on create)
+//   - updatedAt: timestamp (required, == request.time on create/update)
+//
+// Collection: /users/{userId}/quizAttempts/{attemptId} (QuizAttempt)
+// Document ID: {attemptId} (^[a-zA-Z0-9_\-]+$, 1..128 chars)
+// Fields (append-only historical record, immutable after create):
+//   - userId: string (required, == userId)
+//   - subject: string (required, 1..80 chars)
+//   - topic: string (required, 1..120 chars)
+//   - difficulty: string (required, enum: 'beginner' | 'intermediate' | 'advanced')
+//   - language: string (required, enum: 'en' | 'hi' | 'mr')
+//   - score: int (required, 0..totalQuestions)
+//   - totalQuestions: int (required, 1..100)
+//   - weakTopics: list<string> (optional, <= 10 items, each 1..120 chars)
+//   - createdAt: timestamp (required, == request.time on create)
+//
+// Collection: /users/{userId}/studyTasks/{taskId} (StudyTask)
+// Document ID: {taskId} (^[a-zA-Z0-9_\-]+$, 1..128 chars)
+// Fields:
+//   - userId: string (required, immutable, == userId)
+//   - title: string (required, 1..160 chars)
+//   - subject: string (required, 1..80 chars)
+//   - topic: string (optional, 0..120 chars)
+//   - dayLabel: string (optional, 0..40 chars)
+//   - scheduledDate: string (required, 8..32 chars)
+//   - durationMinutes: int (required, 5..480)
+//   - priority: string (required, enum: 'high' | 'medium' | 'low')
+//   - completed: bool (required)
+//   - rescheduled: bool (required)
+//   - createdAt: timestamp (required, immutable, == request.time on create)
+//   - updatedAt: timestamp (required, == request.time on create/update)
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidBoundedItem(val, idx, maxLen) {
+      return val.size() <= idx
+        || (val[idx] is string && val[idx].size() >= 1 && val[idx].size() <= maxLen);
+    }
+
+    function isValidStringList(val, maxItems) {
+      return val is list
+        && maxItems <= 16
+        && val.size() <= maxItems
+        && isValidBoundedItem(val, 0, 120)
+        && isValidBoundedItem(val, 1, 120)
+        && isValidBoundedItem(val, 2, 120)
+        && isValidBoundedItem(val, 3, 120)
+        && isValidBoundedItem(val, 4, 120)
+        && isValidBoundedItem(val, 5, 120)
+        && isValidBoundedItem(val, 6, 120)
+        && isValidBoundedItem(val, 7, 120)
+        && isValidBoundedItem(val, 8, 120)
+        && isValidBoundedItem(val, 9, 120)
+        && isValidBoundedItem(val, 10, 120)
+        && isValidBoundedItem(val, 11, 120)
+        && isValidBoundedItem(val, 12, 120)
+        && isValidBoundedItem(val, 13, 120)
+        && isValidBoundedItem(val, 14, 120)
+        && isValidBoundedItem(val, 15, 120);
+    }
+
+    function isValidLanguage(lang) {
+      return lang in ['en', 'hi', 'mr'];
+    }
+
+    function isValidMode(mode) {
+      return mode in ['doubt', 'mistake', 'zero', 'exam', 'practice', 'quiz', 'homework', 'conversation', 'revision'];
+    }
+
+    // ===============================================================
+    // Domain Validators (enforced on both create and update)
+    // ===============================================================
+    function isValidStudentProfile(data, userId) {
+      return data.userId == userId
+        && isValidId(data.userId)
+        && isValidString(data.displayName, 1, 100)
+        && (!('email' in data) || (data.email is string && data.email.size() >= 3 && data.email.size() <= 254))
+        && isValidLanguage(data.language)
+        && isValidString(data.grade, 1, 40)
+        && data.board in ['Maharashtra State Board', 'CBSE', 'ICSE', 'Other State Board']
+        && (!('subjects' in data) || isValidStringList(data.subjects, 16))
+        && isValidOptionalString(data, 'goal', 240)
+        && data.explanationStyle in ['simple', 'detailed', 'exam']
+        && data.fontSize in ['sm', 'md', 'lg']
+        && data.theme in ['light', 'dark']
+        && (!('voiceRate' in data) || (data.voiceRate is number && data.voiceRate >= 0.5 && data.voiceRate <= 2.0))
+        && (!('dailyGoalMinutes' in data) || (data.dailyGoalMinutes is int && data.dailyGoalMinutes >= 5 && data.dailyGoalMinutes <= 720))
+        && (!('streakDays' in data) || (data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 3650))
+        && (!('questionsSolved' in data) || (data.questionsSolved is int && data.questionsSolved >= 0 && data.questionsSolved <= 1000000))
+        && (!('studyMinutes' in data) || (data.studyMinutes is int && data.studyMinutes >= 0 && data.studyMinutes <= 10000000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidConversation(data, userId) {
+      return data.userId == userId
+        && isValidId(data.userId)
+        && isValidString(data.title, 1, 160)
+        && isValidMode(data.mode)
+        && isValidString(data.subject, 1, 80)
+        && isValidLanguage(data.language)
+        && isValidOptionalString(data, 'lastMessage', 400)
+        && data.messageCount is int
+        && data.messageCount >= 0
+        && data.messageCount <= 5000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMessage(data, userId) {
+      return data.userId == userId
+        && isValidId(data.userId)
+        && data.role in ['user', 'assistant']
+        && isValidString(data.content, 1, 20000)
+        && isValidMode(data.mode)
+        && isValidLanguage(data.language)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSavedNote(data, userId) {
+      return data.userId == userId
+        && isValidId(data.userId)
+        && isValidString(data.title, 1, 160)
+        && isValidString(data.content, 1, 20000)
+        && isValidString(data.subject, 1, 80)
+        && isValidOptionalString(data, 'topic', 120)
+        && isValidLanguage(data.language)
+        && data.kind in ['note', 'explanation', 'flashcard', 'bookmark', 'whiteboard']
+        && data.offlineSaved is bool
+        && isValidOptionalString(data, 'whiteboardJson', 40000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidQuizAttempt(data, userId) {
+      return data.userId == userId
+        && isValidId(data.userId)
+        && isValidString(data.subject, 1, 80)
+        && isValidString(data.topic, 1, 120)
+        && data.difficulty in ['beginner', 'intermediate', 'advanced']
+        && isValidLanguage(data.language)
+        && data.score is int
+        && data.totalQuestions is int
+        && data.totalQuestions >= 1
+        && data.totalQuestions <= 100
+        && data.score >= 0
+        && data.score <= data.totalQuestions
+        && (!('weakTopics' in data) || isValidStringList(data.weakTopics, 10))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidStudyTask(data, userId) {
+      return data.userId == userId
+        && isValidId(data.userId)
+        && isValidString(data.title, 1, 160)
+        && isValidString(data.subject, 1, 80)
+        && isValidOptionalString(data, 'topic', 120)
+        && isValidOptionalString(data, 'dayLabel', 40)
+        && isValidString(data.scheduledDate, 8, 32)
+        && data.durationMinutes is int
+        && data.durationMinutes >= 5
+        && data.durationMinutes <= 480
+        && data.priority in ['high', 'medium', 'low']
+        && data.completed is bool
+        && data.rescheduled is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Student Profile (strictly owner-isolated PII)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && incoming().keys().hasAll(['userId', 'displayName', 'language', 'grade', 'board', 'explanationStyle', 'fontSize', 'theme', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['userId', 'displayName', 'email', 'language', 'grade', 'board', 'subjects', 'goal', 'explanationStyle', 'fontSize', 'theme', 'voiceRate', 'dailyGoalMinutes', 'streakDays', 'questionsSolved', 'studyMinutes', 'createdAt', 'updatedAt'])
+        && isValidStudentProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && incoming().keys().hasAll(['userId', 'displayName', 'language', 'grade', 'board', 'explanationStyle', 'fontSize', 'theme', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['userId', 'displayName', 'email', 'language', 'grade', 'board', 'subjects', 'goal', 'explanationStyle', 'fontSize', 'theme', 'voiceRate', 'dailyGoalMinutes', 'streakDays', 'questionsSolved', 'studyMinutes', 'createdAt', 'updatedAt'])
+        && isValidStudentProfile(incoming(), userId)
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'language', 'grade', 'board', 'subjects', 'goal', 'explanationStyle', 'fontSize', 'theme', 'voiceRate', 'dailyGoalMinutes', 'streakDays', 'questionsSolved', 'studyMinutes', 'updatedAt']);
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId);
+
+      // Tutor Conversations
+      match /conversations/{convId} {
+        allow get: if isValidId(userId) && isValidId(convId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(convId)
+          && incoming().keys().hasAll(['userId', 'title', 'mode', 'subject', 'language', 'messageCount', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['userId', 'title', 'mode', 'subject', 'language', 'lastMessage', 'messageCount', 'createdAt', 'updatedAt'])
+          && isValidConversation(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(convId)
+          && incoming().keys().hasAll(['userId', 'title', 'mode', 'subject', 'language', 'messageCount', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['userId', 'title', 'mode', 'subject', 'language', 'lastMessage', 'messageCount', 'createdAt', 'updatedAt'])
+          && isValidConversation(incoming(), userId)
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'lastMessage', 'messageCount', 'updatedAt']);
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(convId);
+
+        // Conversation Messages (Master Gate checks parent conversation exists & owned, including atomic batch creation)
+        match /messages/{msgId} {
+          allow get: if isValidId(userId) && isValidId(convId) && isValidId(msgId) && isOwner(userId);
+          allow list: if isValidId(userId) && isValidId(convId) && isOwner(userId) && resource.data.userId == request.auth.uid;
+          allow create: if isVerifiedOwner(userId)
+            && isValidId(userId)
+            && isValidId(convId)
+            && isValidId(msgId)
+            && incoming().keys().hasAll(['userId', 'role', 'content', 'mode', 'language', 'createdAt'])
+            && incoming().keys().hasOnly(['userId', 'role', 'content', 'mode', 'language', 'createdAt'])
+            && isValidMessage(incoming(), userId)
+            && incoming().createdAt == request.time
+            && existsAfter(/databases/$(database)/documents/users/$(userId)/conversations/$(convId))
+            && getAfter(/databases/$(database)/documents/users/$(userId)/conversations/$(convId)).data.userId == request.auth.uid;
+          allow update: if false;
+          allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(convId) && isValidId(msgId);
+        }
+      }
+
+      // Saved Notes, Bookmarks & Interactive Whiteboards
+      match /notes/{noteId} {
+        allow get: if isValidId(userId) && isValidId(noteId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(noteId)
+          && incoming().keys().hasAll(['userId', 'title', 'content', 'subject', 'language', 'kind', 'offlineSaved', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['userId', 'title', 'content', 'subject', 'topic', 'language', 'kind', 'offlineSaved', 'whiteboardJson', 'createdAt', 'updatedAt'])
+          && isValidSavedNote(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(noteId)
+          && incoming().keys().hasAll(['userId', 'title', 'content', 'subject', 'language', 'kind', 'offlineSaved', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['userId', 'title', 'content', 'subject', 'topic', 'language', 'kind', 'offlineSaved', 'whiteboardJson', 'createdAt', 'updatedAt'])
+          && isValidSavedNote(incoming(), userId)
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'content', 'subject', 'topic', 'language', 'kind', 'offlineSaved', 'whiteboardJson', 'updatedAt']);
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(noteId);
+      }
+
+      // Quiz Attempts (append-only historical records)
+      match /quizAttempts/{attemptId} {
+        allow get: if isValidId(userId) && isValidId(attemptId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(attemptId)
+          && incoming().keys().hasAll(['userId', 'subject', 'topic', 'difficulty', 'language', 'score', 'totalQuestions', 'createdAt'])
+          && incoming().keys().hasOnly(['userId', 'subject', 'topic', 'difficulty', 'language', 'score', 'totalQuestions', 'weakTopics', 'createdAt'])
+          && isValidQuizAttempt(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(attemptId);
+      }
+
+      // Study Planner Tasks
+      match /studyTasks/{taskId} {
+        allow get: if isValidId(userId) && isValidId(taskId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(taskId)
+          && incoming().keys().hasAll(['userId', 'title', 'subject', 'scheduledDate', 'durationMinutes', 'priority', 'completed', 'rescheduled', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['userId', 'title', 'subject', 'topic', 'dayLabel', 'scheduledDate', 'durationMinutes', 'priority', 'completed', 'rescheduled', 'createdAt', 'updatedAt'])
+          && isValidStudyTask(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(taskId)
+          && incoming().keys().hasAll(['userId', 'title', 'subject', 'scheduledDate', 'durationMinutes', 'priority', 'completed', 'rescheduled', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['userId', 'title', 'subject', 'topic', 'dayLabel', 'scheduledDate', 'durationMinutes', 'priority', 'completed', 'rescheduled', 'createdAt', 'updatedAt'])
+          && isValidStudyTask(incoming(), userId)
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subject', 'topic', 'dayLabel', 'scheduledDate', 'durationMinutes', 'priority', 'completed', 'rescheduled', 'updatedAt']);
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(taskId);
+      }
+    }
+  }
+}

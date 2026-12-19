@@ -1,0 +1,30 @@
+# Dependencies & Build Outputs
+node_modules/
+build/
+dist/
+server.js
+coverage/
+
+# Secrets, Environment & Private Configs
+.env
+.env.*
+!.env.example
+firebase-applet-config.json
+firebase-blueprint.json
+firebase.json
+.firebaserc
+.firebase/
+metadata.json
+serviceAccountKey*.json
+*.pem
+*.key
+
+# IDE, Agent & OS Metadata
+.agents/
+.antigravity/
+.aistudio/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log

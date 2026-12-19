@@ -1,0 +1,636 @@
+@import "tailwindcss";
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *, .dark, .dark *));
+
+/* =====================================================================
+   GEMINI MATERIAL 3 DESIGN SYSTEM — DARK & LIGHT THEMES
+   Clean geometry, rounded pills, exact Gemini surface hierarchy & icon alignment
+   ===================================================================== */
+
+:root,
+:root[data-theme="dark"] {
+  --color-scheme: dark;
+  --page: #131314;
+  --sidebar: #1e1f20;
+  --panel: #1e1f20;
+  --card: #1e1f20;
+  --card-hover: #282a2c;
+  --selected: rgba(168, 199, 250, 0.16);
+  --selected-fg: #d3e3fd;
+  --pill: #282a2c;
+  --input: #1b1c1d;
+  --composer: #1e1f20;
+  --composer-hover: #282a2c;
+  --code: #161719;
+  --user-bubble: #282a2c;
+
+  --text-primary: #e3e3e3;
+  --text-secondary: #c4c7c5;
+  --text-muted: #8e918f;
+  --secondary: var(--text-secondary);
+  --muted: var(--text-muted);
+
+  --border: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(168, 199, 250, 0.32);
+
+  --accent: #a8c7fa;
+  --accent-fg: #062e6f;
+  --accent-soft: rgba(168, 199, 250, 0.14);
+  --accent-purple: #d0bcff;
+  --coral: #a8c7fa;
+  --coral-fg: #062e6f;
+  --gold: #fdd663;
+  --gold-fg: #261900;
+  --success: #81c995;
+  --warning: #fdd663;
+  --danger: #f28b82;
+  --cyan: #78d9ec;
+  --focus-ring: #a8c7fa;
+  --overlay: rgba(0, 0, 0, 0.6);
+
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 10px 32px rgba(0, 0, 0, 0.45);
+
+  /* Gemini Canvas / Whiteboard drafting palette */
+  --wb-bg: #16181d;
+  --wb-grid: rgba(255, 255, 255, 0.07);
+  --wb-ink: #e3e3e3;
+  --wb-forest: #81c995;
+  --wb-terracotta: #f28b82;
+  --wb-blue: #7cacf8;
+  --wb-amber: #fdd663;
+  --wb-gold: #fdd663;
+  --wb-muted: #8e918f;
+  --wb-fill-forest: rgba(129, 201, 149, 0.14);
+  --wb-fill-terracotta: rgba(242, 139, 130, 0.15);
+  --wb-fill-blue: rgba(124, 172, 248, 0.15);
+  --wb-fill-amber: rgba(253, 214, 99, 0.15);
+
+  --gemini-grad: linear-gradient(90deg, #6ea8fe 0%, #b18cfe 52%, #f28b82 100%);
+  --font-sans: "Inter", "Noto Sans Devanagari", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Plus Jakarta Sans", "Inter", "Noto Sans Devanagari", system-ui, sans-serif;
+  --font-mono-ui: "JetBrains Mono", "Noto Sans Devanagari", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+:root[data-theme="light"] {
+  --color-scheme: light;
+  --page: #ffffff;
+  --sidebar: #f0f4f9;
+  --panel: #f0f4f9;
+  --card: #f8fafd;
+  --card-hover: #e9eef6;
+  --selected: #d3e3fd;
+  --selected-fg: #041e49;
+  --pill: #e9eef6;
+  --input: #f0f4f9;
+  --composer: #f0f4f9;
+  --composer-hover: #e9eef6;
+  --code: #f0f4f9;
+  --user-bubble: #e9eef6;
+
+  --text-primary: #1f1f1f;
+  --text-secondary: #444746;
+  --text-muted: #747775;
+  --secondary: var(--text-secondary);
+  --muted: var(--text-muted);
+
+  --border: rgba(31, 31, 31, 0.1);
+  --border-strong: rgba(11, 87, 208, 0.28);
+
+  --accent: #0b57d0;
+  --accent-fg: #ffffff;
+  --accent-soft: #d3e3fd;
+  --accent-purple: #65558f;
+  --coral: #0b57d0;
+  --coral-fg: #ffffff;
+  --gold: #b06000;
+  --gold-fg: #ffffff;
+  --success: #146c2e;
+  --warning: #b06000;
+  --danger: #b3261e;
+  --cyan: #00639b;
+  --focus-ring: #0b57d0;
+  --overlay: rgba(15, 23, 42, 0.45);
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.06);
+  --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.08);
+  --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.12);
+
+  /* Gemini Canvas / Whiteboard drafting palette */
+  --wb-bg: #ffffff;
+  --wb-grid: rgba(31, 31, 31, 0.08);
+  --wb-ink: #1f1f1f;
+  --wb-forest: #146c2e;
+  --wb-terracotta: #c5221f;
+  --wb-blue: #0b57d0;
+  --wb-amber: #b06000;
+  --wb-gold: #b06000;
+  --wb-muted: #747775;
+  --wb-fill-forest: rgba(20, 108, 46, 0.1);
+  --wb-fill-terracotta: rgba(197, 34, 31, 0.1);
+  --wb-fill-blue: rgba(11, 87, 208, 0.1);
+  --wb-fill-amber: rgba(176, 96, 0, 0.11);
+
+  --gemini-grad: linear-gradient(90deg, #1a73e8 0%, #8e54e9 52%, #d93025 100%);
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.6;
+    background-color: var(--page);
+    color: var(--text-primary);
+    color-scheme: var(--color-scheme);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    background-color: var(--page);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, h4, h5 {
+    font-family: var(--font-display);
+    letter-spacing: -0.015em;
+    line-height: 1.25;
+  }
+
+  /* Guarantee crisp SVG icon rendering & prevent flex squishing */
+  button svg,
+  a svg,
+  span svg {
+    flex-shrink: 0;
+  }
+
+  ::selection {
+    background-color: var(--accent-soft);
+    color: var(--text-primary);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 9999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--text-muted);
+  }
+}
+
+@layer components {
+  .pt-skip-link {
+    position: fixed;
+    top: -100px;
+    left: 16px;
+    z-index: 200;
+    background: var(--accent);
+    color: var(--accent-fg);
+    border-radius: 9999px;
+    padding: 8px 16px;
+    font-size: 13px;
+    font-weight: 600;
+    box-shadow: var(--shadow-md);
+  }
+
+  .pt-skip-link:focus {
+    top: 12px;
+  }
+
+  /* Font scale modifiers */
+  .font-scale-sm { font-size: 14px; }
+  .font-scale-md { font-size: 15px; }
+  .font-scale-lg { font-size: 16.5px; }
+
+  /* Gemini Signature Gradient Headline */
+  .gemini-gradient-text {
+    background: var(--gemini-grad);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* Gemini Circular Icon Button (exact 36px/40px centered icon geometry) */
+  .gemini-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 9999px;
+    color: var(--text-secondary);
+    background: transparent;
+    border: 1px solid transparent;
+    line-height: 1;
+    flex-shrink: 0;
+    cursor: pointer;
+    transition: background-color 0.16s ease, color 0.16s ease, transform 0.12s ease;
+  }
+
+  .gemini-icon-btn:hover:not(:disabled) {
+    background-color: var(--card-hover);
+    color: var(--text-primary);
+  }
+
+  .gemini-icon-btn:disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
+  }
+
+  .gemini-icon-btn-sm {
+    width: 34px;
+    height: 34px;
+  }
+
+  /* Gemini Rounded Pill Chip */
+  .gemini-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 36px;
+    padding: 0 14px;
+    border-radius: 9999px;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+    color: var(--text-secondary);
+    background-color: var(--pill);
+    border: 1px solid var(--border);
+    cursor: pointer;
+    transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+  }
+
+  .gemini-chip:hover:not(:disabled) {
+    background-color: var(--card-hover);
+    color: var(--text-primary);
+    border-color: var(--border-strong);
+  }
+
+  .gemini-chip-active {
+    background-color: var(--selected);
+    color: var(--accent);
+    border-color: var(--border-strong);
+    font-weight: 600;
+  }
+
+  /* Gemini Composer Box */
+  .gemini-composer {
+    background-color: var(--composer);
+    border: 1px solid var(--border);
+    border-radius: 28px;
+    box-shadow: var(--shadow-sm);
+    transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+  }
+
+  .gemini-composer:focus-within {
+    border-color: var(--border-strong);
+    box-shadow: var(--shadow-md);
+  }
+
+  /* Modernized Card & Surface Primitives */
+  .pt-panel {
+    background-color: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+  }
+
+  .pt-card {
+    position: relative;
+    background-color: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .pt-card-interactive {
+    position: relative;
+    background-color: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
+  }
+
+  .pt-card-interactive:hover {
+    background-color: var(--card-hover);
+    border-color: var(--border-strong);
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-md);
+  }
+
+  .pt-dither-divider {
+    height: 1px;
+    width: 100%;
+    background-color: var(--border);
+  }
+
+  /* Pill Buttons with Perfectly Centered Icons */
+  .pt-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 9px 18px;
+    border-radius: 9999px;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.15;
+    white-space: nowrap;
+    flex-shrink: 0;
+    border: 1px solid var(--border);
+    background-color: var(--card-hover);
+    color: var(--text-primary);
+    cursor: pointer;
+    transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease, opacity 0.16s ease;
+  }
+
+  .pt-btn:hover:not(:disabled) {
+    border-color: var(--border-strong);
+    filter: brightness(1.05);
+  }
+
+  .pt-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .pt-btn-primary {
+    background-color: var(--accent);
+    color: var(--accent-fg);
+    border-color: transparent;
+  }
+
+  .pt-btn-primary:hover:not(:disabled) {
+    filter: brightness(1.06);
+  }
+
+  .pt-btn-gold {
+    background-color: var(--selected);
+    color: var(--accent);
+    border-color: var(--border-strong);
+  }
+
+  .pt-btn-quiet {
+    background-color: transparent;
+    color: var(--text-secondary);
+    border-color: var(--border);
+  }
+
+  .pt-btn-quiet:hover:not(:disabled) {
+    background-color: var(--card-hover);
+    color: var(--text-primary);
+  }
+
+  .pt-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 9999px;
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1.1;
+    border: 1px solid var(--border);
+    background-color: var(--pill);
+    color: var(--text-secondary);
+    white-space: nowrap;
+  }
+
+  .pt-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  .pt-input {
+    width: 100%;
+    background-color: var(--input);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 10px 14px;
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
+    transition: border-color 0.16s ease, box-shadow 0.16s ease;
+  }
+
+  .pt-input::placeholder {
+    color: var(--text-muted);
+  }
+
+  .pt-input:focus {
+    border-color: var(--focus-ring);
+    outline: none;
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+
+  .pt-input-search {
+    padding-left: 2.6rem !important;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* =====================================================================
+   AVATAR & GEMINI SPARKLE ANIMATIONS
+   ===================================================================== */
+
+@keyframes vm-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-1.5px); }
+}
+
+@keyframes vm-blink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  95%, 97% { transform: scaleY(0.12); }
+}
+
+@keyframes vm-spark-pulse {
+  0%, 100% { transform: scale(1) rotate(0deg); opacity: 1; }
+  50% { transform: scale(1.06) rotate(4deg); opacity: 0.92; }
+}
+
+.vm-avatar-bob,
+.pt-avatar-bob {
+  animation: vm-bob 2.6s ease-in-out infinite;
+}
+
+.vm-avatar-blink,
+.pt-avatar-eye {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: vm-blink 4.2s ease-in-out infinite;
+}
+
+.vm-logo-spark {
+  transform-origin: center;
+  animation: vm-spark-pulse 3.4s ease-in-out infinite;
+}
+
+/* =====================================================================
+   GEMINI TUTOR PROSE STYLING
+   ===================================================================== */
+
+.prose-tutor {
+  font-size: 15px;
+  line-height: 1.7;
+  color: var(--text-primary);
+}
+
+.prose-tutor p {
+  margin-bottom: 0.85rem;
+}
+
+.prose-tutor p:last-child {
+  margin-bottom: 0;
+}
+
+.prose-tutor h1,
+.prose-tutor h2,
+.prose-tutor h3,
+.prose-tutor h4 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-top: 1.25rem;
+  margin-bottom: 0.5rem;
+}
+
+.prose-tutor h1 { font-size: 1.25rem; }
+.prose-tutor h2 { font-size: 1.12rem; }
+.prose-tutor h3 { font-size: 1.02rem; }
+
+.prose-tutor ul,
+.prose-tutor ol {
+  padding-left: 1.4rem;
+  margin-bottom: 0.85rem;
+}
+
+.prose-tutor ul { list-style-type: disc; }
+.prose-tutor ol { list-style-type: decimal; }
+.prose-tutor li { margin-bottom: 0.32rem; }
+
+.prose-tutor strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.prose-tutor code {
+  font-family: var(--font-mono-ui);
+  font-size: 0.88em;
+  background-color: var(--pill);
+  border-radius: 6px;
+  padding: 2px 6px;
+  color: var(--accent);
+}
+
+.prose-tutor pre {
+  background-color: var(--code);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px 16px;
+  overflow-x: auto;
+  margin-bottom: 0.9rem;
+  color: var(--text-primary);
+}
+
+.prose-tutor pre code {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: inherit;
+}
+
+.prose-tutor blockquote {
+  border-left: 3px solid var(--accent);
+  background-color: var(--panel);
+  border-radius: 0 12px 12px 0;
+  padding: 10px 14px;
+  margin-bottom: 0.85rem;
+  color: var(--text-secondary);
+}
+
+.prose-tutor table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  margin-bottom: 0.95rem;
+  font-size: 13.5px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.prose-tutor th,
+.prose-tutor td {
+  border-bottom: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+  padding: 8px 12px;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+.prose-tutor th:last-child,
+.prose-tutor td:last-child {
+  border-right: 0;
+}
+
+.prose-tutor tr:last-child td {
+  border-bottom: 0;
+}
+
+.prose-tutor th {
+  background-color: var(--panel);
+  font-weight: 600;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vm-avatar-bob,
+  .vm-avatar-blink,
+  .vm-logo-spark,
+  .pt-avatar-bob,
+  .pt-avatar-eye {
+    animation: none !important;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}
