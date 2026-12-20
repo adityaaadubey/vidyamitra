@@ -7,6 +7,7 @@ export type BoardName =
   | 'Other State Board';
 
 export type ExplanationStyle = 'simple' | 'detailed' | 'exam';
+export type AnswerLength = 'short' | 'detailed';
 export type FontSizeScale = 'sm' | 'md' | 'lg';
 export type ThemeMode = 'light' | 'dark';
 export type NoteKind = 'note' | 'explanation' | 'flashcard' | 'bookmark' | 'whiteboard';
@@ -66,14 +67,88 @@ export interface VideoRecommendation {
   duration?: string;
 }
 
+export interface SimilarQuestionItem {
+  id: string;
+  question: string;
+  hint: string;
+  answer: string;
+}
+
+export interface OcrCheckResult {
+  extractedText: string;
+  confidence: 'high' | 'medium' | 'low';
+  confidencePercent: number;
+  uncertainParts: string[];
+  detectedSubject: string;
+  isHandwritten: boolean;
+}
+
+export interface UsageQuotaStatus {
+  tier: 'guest' | 'authenticated' | 'custom_key';
+  used: number;
+  limit: number;
+  remaining: number;
+  resetsInMinutes?: number;
+  hasCustomKey?: boolean;
+}
+
+export interface CustomAiConfig {
+  apiKey: string;
+  model?: string;
+  updatedAt: string;
+}
+
+export interface CustomGem {
+  id: string;
+  name: string;
+  description: string;
+  instructions: string;
+  samplePrompt: string;
+  openWhiteboard?: boolean;
+  createdAt: string;
+}
+
+export interface CustomFormula {
+  id: string;
+  topic: string;
+  name: string;
+  equation: string;
+  variables: string;
+  unit: string;
+  note: string;
+  createdAt: string;
+}
+
+export interface CustomSourceLink {
+  id: string;
+  title: string;
+  url: string;
+  subject: string;
+  videoId?: string;
+  thumbnailUrl?: string;
+  createdAt: string;
+}
+
+export interface DoubtTopicStat {
+  topic: string;
+  subject: string;
+  count: number;
+  lastAskedAt: string;
+}
+
 export interface TutorMessage {
   id: string;
   role: 'user' | 'assistant';
   content: string;
   mode: LearningMode;
   language: Language;
+  subject?: string;
+  topic?: string;
+  answerLength?: AnswerLength;
   attachmentName?: string;
+  ocrConfidencePercent?: number;
   videos?: VideoRecommendation[];
+  similarQuestions?: SimilarQuestionItem[];
   translations?: Record<string, string>;
   createdAt: string;
 }
@@ -84,6 +159,8 @@ export interface Conversation {
   title: string;
   mode: LearningMode;
   subject: string;
+  topic?: string;
+  starred?: boolean;
   language: Language;
   lastMessage: string;
   messageCount: number;

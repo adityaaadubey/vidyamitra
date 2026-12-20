@@ -16,6 +16,11 @@ import {
 } from 'firebase/firestore';
 import type {
   Conversation,
+  CustomAiConfig,
+  CustomFormula,
+  CustomGem,
+  CustomSourceLink,
+  DoubtTopicStat,
   NoteKind,
   QuizAttempt,
   SavedNote,
@@ -28,9 +33,16 @@ const LOCAL_KEYS = {
   profile: 'vm_profile_v1',
   profileExtras: 'vm_profile_extras_v1',
   conversations: 'vm_conversations_v1',
+  starredConvs: 'vm_starred_convs_v1',
   notes: 'vm_notes_v1',
   whiteboards: 'vm_whiteboard_notes_v1',
   quizzes: 'vm_quizzes_v1',
+  doubtStats: 'vm_doubt_stats_v1',
+  customAiConfig: 'vm_custom_ai_config_v1',
+  customGems: 'vm_custom_gems_v1',
+  customFormulas: 'vm_custom_formulas_v1',
+  customSources: 'vm_custom_sources_v1',
+  customTopics: 'vm_custom_topics_v1',
 };
 
 export interface ProfileExtras {
@@ -142,12 +154,118 @@ export function saveLocalConversations(conversations: Conversation[]): void {
   writeLocal(LOCAL_KEYS.conversations, conversations.slice(0, 40));
 }
 
+export function loadStarredConvIds(): string[] {
+  return readLocal<string[]>(LOCAL_KEYS.starredConvs, []);
+}
+
+export function saveStarredConvIds(ids: string[]): void {
+  writeLocal(LOCAL_KEYS.starredConvs, Array.from(new Set(ids)).slice(0, 100));
+}
+
 export function saveLocalNotes(notes: SavedNote[]): void {
   writeLocal(LOCAL_KEYS.notes, notes.slice(0, 120));
 }
 
 export function saveLocalQuizzes(quizzes: QuizAttempt[]): void {
   writeLocal(LOCAL_KEYS.quizzes, quizzes.slice(0, 80));
+}
+
+export function loadLocalDoubtStats(): DoubtTopicStat[] {
+  return readLocal<DoubtTopicStat[]>(LOCAL_KEYS.doubtStats, []);
+}
+
+export function loadCustomAiConfig(): CustomAiConfig | null {
+  if (typeof window === 'undefined') return null;
+  const raw = readLocal<CustomAiConfig | null>(LOCAL_KEYS.customAiConfig, null);
+  if (!raw || typeof raw.apiKey !== 'string' || !raw.apiKey.trim()) return null;
+  return {
+    apiKey: raw.apiKey.trim(),
+    model: typeof raw.model === 'string' && raw.model.trim() ? raw.model.trim() : undefined,
+    updatedAt: raw.updatedAt || new Date().toISOString(),
+  };
+}
+
+export function saveCustomAiConfig(config: { apiKey: string; model?: string }): CustomAiConfig | null {
+  const cleanKey = config.apiKey.trim();
+  const cleanModel = config.model?.trim() || undefined;
+  if (!cleanKey) {
+    clearCustomAiConfig();
+    return null;
+  }
+  const saved: CustomAiConfig = {
+    apiKey: cleanKey,
+    model: cleanModel,
+    updatedAt: new Date().toISOString(),
+  };
+  writeLocal(LOCAL_KEYS.customAiConfig, saved);
+  return saved;
+}
+
+export function clearCustomAiConfig(): void {
+  try {
+    window.localStorage.removeItem(LOCAL_KEYS.customAiConfig);
+  } catch {
+    // Ignore
+  }
+}
+
+export function loadCustomGems(): CustomGem[] {
+  return readLocal<CustomGem[]>(LOCAL_KEYS.customGems, []);
+}
+
+export function saveCustomGems(gems: CustomGem[]): void {
+  writeLocal(LOCAL_KEYS.customGems, gems.slice(0, 50));
+}
+
+export function loadCustomFormulas(): CustomFormula[] {
+  return readLocal<CustomFormula[]>(LOCAL_KEYS.customFormulas, []);
+}
+
+export function saveCustomFormulas(formulas: CustomFormula[]): void {
+  writeLocal(LOCAL_KEYS.customFormulas, formulas.slice(0, 100));
+}
+
+export function loadCustomSources(): CustomSourceLink[] {
+  return readLocal<CustomSourceLink[]>(LOCAL_KEYS.customSources, []);
+}
+
+export function saveCustomSources(sources: CustomSourceLink[]): void {
+  writeLocal(LOCAL_KEYS.customSources, sources.slice(0, 80));
+}
+
+export function loadCustomTopics(): string[] {
+  return readLocal<string[]>(LOCAL_KEYS.customTopics, []);
+}
+
+export function saveCustomTopics(topics: string[]): void {
+  const unique = Array.from(
+    new Set(topics.map((t) => t.trim()).filter((t) => t.length >= 2 && t.length <= 60))
+  );
+  writeLocal(LOCAL_KEYS.customTopics, unique.slice(0, 40));
+}
+
+export function recordLocalDoubtStat(subject: string, topic: string): DoubtTopicStat[] {
+  const cleanSubject = subject.trim() || 'General';
+  const cleanTopic = topic.trim() || 'Conceptual Doubt';
+  const current = loadLocalDoubtStats();
+  const idx = current.findIndex(
+    (item) =>
+      item.topic.toLowerCase() === cleanTopic.toLowerCase() &&
+      item.subject.toLowerCase() === cleanSubject.toLowerCase()
+  );
+  const now = new Date().toISOString();
+  let next: DoubtTopicStat[];
+  if (idx >= 0) {
+    next = current.map((item, i) =>
+      i === idx ? { ...item, count: item.count + 1, lastAskedAt: now } : item
+    );
+  } else {
+    next = [{ subject: cleanSubject, topic: cleanTopic, count: 1, lastAskedAt: now }, ...current];
+  }
+  next.sort((a, b) => b.count - a.count || b.lastAskedAt.localeCompare(a.lastAskedAt));
+  const trimmed = next.slice(0, 60);
+  writeLocal(LOCAL_KEYS.doubtStats, trimmed);
+  return trimmed;
 }
 
 export function clearLocalState(): void {
@@ -231,10 +349,12 @@ export async function upsertCloudProfile(
   };
 
   try {
-    if (exists) {
-      await updateDoc(doc(db, 'users', uid), payload);
+    const ref = doc(db, 'users', uid);
+    const shouldUpdate = exists || (await getDoc(ref)).exists();
+    if (shouldUpdate) {
+      await updateDoc(ref, payload);
     } else {
-      await setDoc(doc(db, 'users', uid), {
+      await setDoc(ref, {
         ...payload,
         createdAt: serverTimestamp(),
       });
@@ -308,13 +428,15 @@ export async function saveCloudNote(uid: string, note: SavedNote, isNew: boolean
     updatedAt: serverTimestamp(),
   };
   try {
-    if (isNew) {
-      await setDoc(doc(db, 'users', uid, 'notes', note.id), {
+    const noteRef = doc(db, 'users', uid, 'notes', note.id);
+    const existsRemotely = !isNew && (await getDoc(noteRef)).exists();
+    if (!existsRemotely) {
+      await setDoc(noteRef, {
         ...base,
         createdAt: serverTimestamp(),
       });
     } else {
-      await updateDoc(doc(db, 'users', uid, 'notes', note.id), base);
+      await updateDoc(noteRef, base);
     }
   } catch (error) {
     handleFirestoreError(error, isNew ? OperationType.CREATE : OperationType.UPDATE, path);
@@ -464,7 +586,8 @@ export async function saveCloudConversationTurn(
   try {
     const batch = writeBatch(db);
     const convRef = doc(db, 'users', uid, 'conversations', conv.id);
-    if (isNewConv) {
+    const existsRemotely = !isNewConv && (await getDoc(convRef)).exists();
+    if (!existsRemotely) {
       batch.set(convRef, {
         userId: uid,
         title: conv.title.slice(0, 160) || 'Tutor Session',

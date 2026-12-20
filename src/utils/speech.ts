@@ -1,3 +1,5 @@
+import { buildApiHeaders } from '../lib/authToken';
+
 const LOCALE_MAP: Record<string, string> = {
   en: 'en-IN',
   hi: 'hi-IN',
@@ -96,13 +98,15 @@ export function startSpeechRecognition(
 }
 
 export function isTtsSupported(): boolean {
-  return typeof window !== 'undefined' && 'speechSynthesis' in window;
+  return typeof window !== 'undefined' && ('speechSynthesis' in window || typeof Audio !== 'undefined');
 }
 
 let activeSessionToken = 0;
+let activeHtmlAudio: HTMLAudioElement | null = null;
+const neuralAudioCache = new Map<string, string>();
 
 function pickBestVoice(targetLocale: string): SpeechSynthesisVoice | undefined {
-  if (!isTtsSupported()) return undefined;
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return undefined;
   const voices = window.speechSynthesis.getVoices();
   if (!voices || voices.length === 0) return undefined;
 
@@ -123,7 +127,13 @@ function pickBestVoice(targetLocale: string): SpeechSynthesisVoice | undefined {
 function splitIntoSpeakableChunks(raw: string): string[] {
   const cleaned = raw
     .replace(/```[\s\S]*?```/g, ' ')
-    .replace(/[*_#`>|]/g, ' ')
+    .replace(/\$\$([\s\S]*?)\$\$/g, ' $1 ')
+    .replace(/\$([^$\n]+)\$/g, ' $1 ')
+    .replace(/\\frac\{([^}]*)\}\{([^}]*)\}/g, '$1 divided by $2')
+    .replace(/\\times\b/g, ' times ')
+    .replace(/\\div\b/g, ' divided by ')
+    .replace(/\\[a-zA-Z]+/g, ' ')
+    .replace(/[*_#`>|{}]/g, ' ')
     .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
     .replace(/\s+/g, ' ')
     .trim()
@@ -154,24 +164,17 @@ function splitIntoSpeakableChunks(raw: string): string[] {
   return chunks;
 }
 
-/**
- * Speaks long tutor answers reliably across Chrome/Edge/Safari without hitting
- * Chrome's 15-second SpeechSynthesis cutoff, with automatic voice fallback.
- */
-export function speakText(
+function speakViaBrowserSynthesis(
   text: string,
   language: string,
   rate: number,
+  myToken: number,
   onEnd?: () => void,
 ): void {
-  if (!isTtsSupported()) {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
     onEnd?.();
     return;
   }
-
-  activeSessionToken += 1;
-  const myToken = activeSessionToken;
-  window.speechSynthesis.cancel();
 
   const chunks = splitIntoSpeakableChunks(text);
   if (chunks.length === 0) {
@@ -215,7 +218,6 @@ export function speakText(
     window.speechSynthesis.speak(utterance);
   };
 
-  // If voices haven't populated yet in Chromium, wait briefly once
   if (window.speechSynthesis.getVoices().length === 0) {
     let started = false;
     const startOnce = () => {
@@ -231,9 +233,96 @@ export function speakText(
   }
 }
 
+/**
+ * Speaks tutor explanations in Hindi, Marathi, English, or translated languages:
+ * tries expressive Gemini neural TTS first when online (especially valuable for Hindi/Marathi),
+ * and seamlessly falls back to chunked browser SpeechSynthesis offline or on fallback.
+ */
+export function speakText(
+  text: string,
+  language: string,
+  rate: number,
+  onEnd?: () => void,
+): void {
+  stopSpeech();
+  activeSessionToken += 1;
+  const myToken = activeSessionToken;
+
+  const cacheKey = `${language}:${text.slice(0, 240)}:${text.length}`;
+  const playDataUrl = (dataUrl: string) => {
+    if (myToken !== activeSessionToken) return;
+    const audio = new Audio(dataUrl);
+    audio.playbackRate = Math.max(0.65, Math.min(1.6, rate || 1));
+    activeHtmlAudio = audio;
+    audio.onended = () => {
+      if (myToken === activeSessionToken) {
+        activeHtmlAudio = null;
+        onEnd?.();
+      }
+    };
+    audio.onerror = () => {
+      if (myToken === activeSessionToken) {
+        activeHtmlAudio = null;
+        speakViaBrowserSynthesis(text, language, rate, myToken, onEnd);
+      }
+    };
+    void audio.play().catch(() => {
+      if (myToken === activeSessionToken) {
+        activeHtmlAudio = null;
+        speakViaBrowserSynthesis(text, language, rate, myToken, onEnd);
+      }
+    });
+  };
+
+  if (neuralAudioCache.has(cacheKey)) {
+    playDataUrl(neuralAudioCache.get(cacheKey)!);
+    return;
+  }
+
+  if (typeof navigator !== 'undefined' && navigator.onLine && (language === 'hi' || language === 'mr' || language === 'en')) {
+    buildApiHeaders()
+      .then((headers) =>
+        fetch('/api/tts', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ text: text.slice(0, 1800), language }),
+        })
+      )
+      .then(async (res) => {
+        if (!res.ok) throw new Error('Fallback');
+        const data = (await res.json()) as { audioBase64?: string; mimeType?: string };
+        if (!data.audioBase64) throw new Error('Empty audio');
+        const url = `data:${data.mimeType || 'audio/wav'};base64,${data.audioBase64}`;
+        if (neuralAudioCache.size > 20) {
+          const oldest = neuralAudioCache.keys().next().value;
+          if (oldest) neuralAudioCache.delete(oldest);
+        }
+        neuralAudioCache.set(cacheKey, url);
+        playDataUrl(url);
+      })
+      .catch(() => {
+        if (myToken === activeSessionToken) {
+          speakViaBrowserSynthesis(text, language, rate, myToken, onEnd);
+        }
+      });
+    return;
+  }
+
+  speakViaBrowserSynthesis(text, language, rate, myToken, onEnd);
+}
+
 export function stopSpeech(): void {
   activeSessionToken += 1;
-  if (isTtsSupported()) {
+  if (activeHtmlAudio) {
+    try {
+      activeHtmlAudio.pause();
+      activeHtmlAudio.src = '';
+    } catch {
+      // Ignore
+    }
+    activeHtmlAudio = null;
+  }
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     window.speechSynthesis.cancel();
   }
 }

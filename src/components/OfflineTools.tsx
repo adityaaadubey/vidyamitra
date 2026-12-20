@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
-import { Search } from 'lucide-react';
+import { Plus, Search, Trash2, X } from 'lucide-react';
 import { PERIODIC_ELEMENTS, PHYSICS_FORMULAS, type PeriodicElement } from '../data/curriculum';
-import type { Language } from '../types/app';
+import { loadCustomFormulas, safeId, saveCustomFormulas } from '../lib/storage';
+import type { CustomFormula, Language } from '../types/app';
 import { balanceChemicalEquation } from '../utils/chemEngine';
 import {
   convertUnit,
@@ -483,31 +484,183 @@ export function PeriodicTableTool() {
 
 export function PhysicsFormulaExplorerTool({ language }: { language: Language }) {
   const [query, setQuery] = useState('');
+  const [customFormulas, setCustomFormulas] = useState<CustomFormula[]>(() => loadCustomFormulas());
+  const [adding, setAdding] = useState(false);
+  const [fName, setFName] = useState('');
+  const [fTopic, setFTopic] = useState('Mathematics');
+  const [fEq, setFEq] = useState('');
+  const [fVars, setFVars] = useState('');
+  const [fUnit, setFUnit] = useState('');
+  const [fNote, setFNote] = useState('');
+
+  const handleAddFormula = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!fName.trim() || !fEq.trim()) return;
+    const item: CustomFormula = {
+      id: safeId('frm'),
+      name: fName.trim().slice(0, 80),
+      topic: fTopic.trim().slice(0, 60) || 'Custom',
+      equation: fEq.trim().slice(0, 120),
+      variables: fVars.trim().slice(0, 160) || 'Custom variables',
+      unit: fUnit.trim().slice(0, 40) || 'SI Unit',
+      note: fNote.trim().slice(0, 240) || 'Personal study formula',
+      createdAt: new Date().toISOString(),
+    };
+    const next = [item, ...customFormulas];
+    setCustomFormulas(next);
+    saveCustomFormulas(next);
+    setFName('');
+    setFEq('');
+    setFVars('');
+    setFUnit('');
+    setFNote('');
+    setAdding(false);
+  };
+
+  const handleDeleteFormula = (id: string) => {
+    const next = customFormulas.filter((f) => f.id !== id);
+    setCustomFormulas(next);
+    saveCustomFormulas(next);
+  };
+
+  const qLower = query.toLowerCase();
+  const filteredCustom = customFormulas.filter((f) =>
+    `${f.name} ${f.topic} ${f.equation} ${f.variables} ${f.note}`.toLowerCase().includes(qLower)
+  );
   const filtered = PHYSICS_FORMULAS.filter((f) =>
-    `${f.name} ${f.topic} ${f.equation} ${f.variables}`.toLowerCase().includes(query.toLowerCase())
+    `${f.name} ${f.topic} ${f.equation} ${f.variables}`.toLowerCase().includes(qLower)
   );
 
   return (
     <div className="space-y-4">
-      <div className="relative">
-        <span
-          className="pointer-events-none absolute inset-y-0 left-0 w-10 flex items-center justify-center"
-          style={{ color: 'var(--text-muted)' }}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="relative flex-1 min-w-[220px]">
+          <span
+            className="pointer-events-none absolute inset-y-0 left-0 w-10 flex items-center justify-center"
+            style={{ color: 'var(--text-muted)' }}
+          >
+            <Search className="w-4 h-4" />
+          </span>
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search built-in & custom formulas..."
+            className="pt-input pt-input-search"
+          />
+        </div>
+        <button
+          type="button"
+          onClick={() => setAdding((v) => !v)}
+          className="pt-btn pt-btn-primary text-xs shrink-0"
         >
-          <Search className="w-4 h-4" />
-        </span>
-        <input
-          type="text"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search formula..."
-          className="pt-input pt-input-search"
-        />
+          {adding ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+          <span>{adding ? 'Cancel' : 'Add Own Formula'}</span>
+        </button>
       </div>
 
+      {adding && (
+        <form
+          onSubmit={handleAddFormula}
+          className="p-4 rounded-2xl space-y-3"
+          style={{ background: 'var(--page)', border: '1px solid var(--border-strong)' }}
+        >
+          <span className="pt-label" style={{ color: 'var(--accent)' }}>
+            Add Your Own Formula (Available Offline Anytime)
+          </span>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <input
+              type="text"
+              value={fName}
+              onChange={(e) => setFName(e.target.value)}
+              placeholder="Formula name (e.g., Lens Maker Formula)"
+              className="pt-input text-xs"
+              required
+            />
+            <input
+              type="text"
+              value={fTopic}
+              onChange={(e) => setFTopic(e.target.value)}
+              placeholder="Subject / Topic (e.g., Optics)"
+              className="pt-input text-xs"
+            />
+            <input
+              type="text"
+              value={fUnit}
+              onChange={(e) => setFUnit(e.target.value)}
+              placeholder="Unit (e.g., Dioptre D / m)"
+              className="pt-input text-xs"
+            />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <input
+              type="text"
+              value={fEq}
+              onChange={(e) => setFEq(e.target.value)}
+              placeholder="Equation (e.g., 1/f = (n - 1)(1/R1 - 1/R2))"
+              className="pt-input font-mono text-xs"
+              required
+            />
+            <input
+              type="text"
+              value={fVars}
+              onChange={(e) => setFVars(e.target.value)}
+              placeholder="Variables (e.g., n = refractive index, R1, R2 = radii)"
+              className="pt-input text-xs"
+            />
+          </div>
+          <input
+            type="text"
+            value={fNote}
+            onChange={(e) => setFNote(e.target.value)}
+            placeholder="Memory trick / analogy (optional)"
+            className="pt-input text-xs"
+          />
+          <div className="flex justify-end">
+            <button type="submit" className="pt-btn pt-btn-primary text-xs">
+              Save Formula
+            </button>
+          </div>
+        </form>
+      )}
+
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        {filteredCustom.map((f) => (
+          <div
+            key={f.id}
+            className="p-4 rounded-2xl space-y-1.5"
+            style={{ background: 'var(--panel)', border: '1.5px solid var(--border-strong)' }}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <p className="pt-label" style={{ color: 'var(--accent)' }}>
+                {f.topic} // {f.unit} · Custom
+              </p>
+              <button
+                type="button"
+                onClick={() => handleDeleteFormula(f.id)}
+                aria-label={`Delete ${f.name}`}
+                className="w-6 h-6 rounded-full inline-flex items-center justify-center cursor-pointer"
+                style={{ color: 'var(--danger)' }}
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            <h3 className="text-sm font-bold uppercase" style={{ color: 'var(--text-primary)' }}>
+              {f.name}
+            </h3>
+            <p className="text-lg font-bold font-mono" style={{ color: 'var(--gold)' }}>
+              {f.equation}
+            </p>
+            <p className="text-[11px]" style={{ color: 'var(--muted)' }}>
+              {f.variables}
+            </p>
+            <p className="text-xs pt-1" style={{ color: 'var(--secondary)' }}>
+              {f.note}
+            </p>
+          </div>
+        ))}
         {filtered.map((f) => (
-          <div key={f.id} className="p-4 space-y-1.5" style={{ background: 'var(--panel)', border: '2px solid var(--border)' }}>
+          <div key={f.id} className="p-4 rounded-2xl space-y-1.5" style={{ background: 'var(--panel)', border: '2px solid var(--border)' }}>
             <p className="pt-label">{f.topic} // {f.unit}</p>
             <h3 className="text-sm font-bold uppercase" style={{ color: 'var(--text-primary)' }}>{f.name}</h3>
             <p className="text-lg font-bold" style={{ color: 'var(--gold)' }}>{f.equation}</p>

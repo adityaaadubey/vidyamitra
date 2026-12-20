@@ -614,6 +614,44 @@
   color: var(--text-secondary);
 }
 
+/* KaTeX Math Rendering Polish */
+.prose-tutor .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.5rem 0.25rem;
+  margin: 0.65rem 0;
+}
+
+.prose-tutor .katex {
+  font-size: 1.06em;
+}
+
+@media print {
+  :root,
+  :root[data-theme='dark'],
+  :root[data-theme='light'] {
+    --page: #ffffff !important;
+    --sidebar: #ffffff !important;
+    --card: #ffffff !important;
+    --card-hover: #f8fafc !important;
+    --panel: #f4f6fa !important;
+    --pill: #f1f5f9 !important;
+    --text-primary: #111111 !important;
+    --text-secondary: #333333 !important;
+    --text-muted: #555555 !important;
+    --accent: #0b57d0 !important;
+    --border: #d0d7de !important;
+    --border-strong: #94a3b8 !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #111111 !important;
+  }
+  .print-only-sheet {
+    display: block !important;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .vm-avatar-bob,
   .vm-avatar-blink,

@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, LogIn, Mail, Sparkles } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, LogIn, Mail, Plus, Sparkles } from 'lucide-react';
 import type { StudentProfile } from '../types/app';
 import { GRADES, INTEREST_TOPICS } from '../data/curriculum';
+import { loadCustomTopics, saveCustomTopics } from '../lib/storage';
 import { PIXEL_AVATARS, PixelAvatar } from './PixelAvatar';
 import { VidyaMitraLogo } from './VidyaMitraLogo';
 
@@ -40,6 +41,8 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
       ? profile.interests
       : ['Mathematics', 'Physics', 'Geometry & Visuals']
   );
+  const [customTopics, setCustomTopics] = useState<string[]>(() => loadCustomTopics());
+  const [customTopicInput, setCustomTopicInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -47,6 +50,20 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
     setInterests((prev) =>
       prev.includes(topic) ? prev.filter((t) => t !== topic) : [...prev, topic]
     );
+  };
+
+  const addCustomTopic = () => {
+    const clean = customTopicInput.trim().slice(0, 50);
+    if (clean.length < 2) return;
+    if (!INTEREST_TOPICS.includes(clean) && !customTopics.includes(clean)) {
+      const next = [...customTopics, clean];
+      setCustomTopics(next);
+      saveCustomTopics(next);
+    }
+    if (!interests.includes(clean)) {
+      setInterests((prev) => [...prev, clean]);
+    }
+    setCustomTopicInput('');
   };
 
   const handleGoogle = async () => {
@@ -308,21 +325,48 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
             </div>
 
             <div className="flex flex-wrap gap-2">
-              {INTEREST_TOPICS.map((topic) => {
-                const active = interests.includes(topic);
-                return (
-                  <button
-                    key={topic}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => toggleInterest(topic)}
-                    className={`gemini-chip ${active ? 'gemini-chip-active' : ''}`}
-                  >
-                    {active && <Check className="w-3.5 h-3.5" strokeWidth={2.5} />}
-                    <span>{topic}</span>
-                  </button>
-                );
-              })}
+              {[...INTEREST_TOPICS, ...customTopics.filter((t) => !INTEREST_TOPICS.includes(t))].map(
+                (topic) => {
+                  const active = interests.includes(topic);
+                  return (
+                    <button
+                      key={topic}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => toggleInterest(topic)}
+                      className={`gemini-chip ${active ? 'gemini-chip-active' : ''}`}
+                    >
+                      {active && <Check className="w-3.5 h-3.5" strokeWidth={2.5} />}
+                      <span>{topic}</span>
+                    </button>
+                  );
+                }
+              )}
+            </div>
+
+            <div className="flex items-center gap-2 pt-1">
+              <input
+                type="text"
+                value={customTopicInput}
+                onChange={(e) => setCustomTopicInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    addCustomTopic();
+                  }
+                }}
+                placeholder="Or add your own subject/topic..."
+                className="pt-input py-2 text-xs"
+              />
+              <button
+                type="button"
+                onClick={addCustomTopic}
+                disabled={customTopicInput.trim().length < 2}
+                className="pt-btn pt-btn-gold px-3.5 py-2 text-xs shrink-0"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add</span>
+              </button>
             </div>
           </div>
         )}

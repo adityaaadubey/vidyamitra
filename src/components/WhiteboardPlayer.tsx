@@ -68,7 +68,7 @@ function PencilCursor({ x, y, drawing }: { x: number; y: number; drawing: boolea
       pointerEvents="none"
     >
       {/* Contact mark */}
-      <rect x={-1} y={1} width={6} height={3} fill="var(--shadow-color)" opacity={0.35} />
+      <rect x={-1} y={1} width={6} height={3} fill="var(--text-primary)" opacity={0.35} />
       {/* Graphite tip */}
       <polygon points="0,0 6,-3 6,3" fill="var(--text-primary)" />
       {/* Sharpened wood cone */}

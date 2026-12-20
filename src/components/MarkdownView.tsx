@@ -1,44 +1,31 @@
+import 'katex/dist/katex.min.css';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import remarkMath from 'remark-math';
+import rehypeKatex from 'rehype-katex';
 
 interface MarkdownViewProps {
   content: string;
 }
 
 /**
- * Converts stray inline/block LaTeX math tokens ($d$, \frac{a}{b}, \times, \text{})
- * outside fenced code blocks into clean readable Unicode math.
+ * Normalizes \[...\] and \(...\) LaTeX delimiters outside code blocks to standard
+ * $$...$$ and $...$ so remark-math + rehype-katex render all equations cleanly.
  */
-function normalizeMathTokens(md: string): string {
+function prepareLatexDelimiters(md: string): string {
   const parts = md.split(/(```[\s\S]*?```)/g);
   return parts
     .map((segment) => {
       if (segment.startsWith('```')) return segment;
       return segment
-        .replace(/\$\$([\s\S]*?)\$\$/g, '$1')
-        .replace(/\$([^$\n]+)\$/g, '$1')
-        .replace(/\\text\{([^}]*)\}/g, '$1')
-        .replace(/\\mathrm\{([^}]*)\}/g, '$1')
-        .replace(/\\mathbf\{([^}]*)\}/g, '$1')
-        .replace(/\\frac\{([^}]*)\}\{([^}]*)\}/g, '($1 / $2)')
-        .replace(/\\sqrt\{([^}]*)\}/g, '√($1)')
-        .replace(/\\times\b/g, '×')
-        .replace(/\\div\b/g, '÷')
-        .replace(/\\cdot\b/g, '·')
-        .replace(/\\approx\b/g, '≈')
-        .replace(/\\neq\b/g, '≠')
-        .replace(/\\leq\b/g, '≤')
-        .replace(/\\geq\b/g, '≥')
-        .replace(/\\pi\b/g, 'π')
-        .replace(/\\theta\b/g, 'θ')
-        .replace(/\\Rightarrow\b/g, '⇒')
-        .replace(/\\rightarrow\b/g, '→');
+        .replace(/\\\[([\s\S]*?)\\\]/g, (_m, expr) => `\n$$\n${expr.trim()}\n$$\n`)
+        .replace(/\\\(([\s\S]*?)\\\)/g, (_m, expr) => `$${expr.trim()}$`);
     })
     .join('');
 }
 
 export function MarkdownView({ content }: MarkdownViewProps) {
-  const cleaned = normalizeMathTokens(content);
+  const prepared = prepareLatexDelimiters(content);
 
   return (
     <div
@@ -46,7 +33,8 @@ export function MarkdownView({ content }: MarkdownViewProps) {
       style={{ color: 'var(--text-primary)' }}
     >
       <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
+        remarkPlugins={[remarkGfm, remarkMath]}
+        rehypePlugins={[[rehypeKatex, { throwOnError: false, strict: false }]]}
         components={{
           a: ({ href, children }) => {
             const safeHref = href && /^https?:\/\//i.test(href) ? href : undefined;
@@ -65,7 +53,7 @@ export function MarkdownView({ content }: MarkdownViewProps) {
           },
         }}
       >
-        {cleaned}
+        {prepared}
       </ReactMarkdown>
     </div>
   );

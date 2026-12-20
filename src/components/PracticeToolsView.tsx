@@ -8,11 +8,13 @@ import {
   Flame,
   Loader2,
   Play,
+  Plus,
   RotateCcw,
   Sparkles,
   Timer,
   Trophy,
   Wrench,
+  X,
   XCircle,
   Zap,
 } from 'lucide-react';
@@ -22,7 +24,9 @@ import type {
   QuizAttempt,
   QuizQuestion,
   StudentProfile,
+  UsageQuotaStatus,
 } from '../types/app';
+import { buildApiHeaders, extractQuotaFromResponse } from '../lib/authToken';
 import { safeId } from '../lib/storage';
 import { MarkdownView } from './MarkdownView';
 import {
@@ -41,6 +45,7 @@ interface PracticeToolsViewProps {
   initialTopic?: { subject: string; topic: string; nonce: number } | null;
   onSaveQuizAttempt: (attempt: QuizAttempt) => Promise<void>;
   onSaveNote: (title: string, content: string, subject: string) => Promise<void>;
+  onQuotaUpdate?: (quota: UsageQuotaStatus) => void;
 }
 
 type ArenaTab = 'speed' | 'quiz' | 'stem' | 'ai_tools';
@@ -159,6 +164,7 @@ export const PracticeToolsView: React.FC<PracticeToolsViewProps> = ({
   initialTopic,
   onSaveQuizAttempt,
   onSaveNote,
+  onQuotaUpdate,
 }) => {
   const [tab, setTab] = useState<ArenaTab>('speed');
 
@@ -232,6 +238,40 @@ export const PracticeToolsView: React.FC<PracticeToolsViewProps> = ({
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [submitted, setSubmitted] = useState(false);
 
+  // Add Your Own Quiz Question state (works online & offline)
+  const [addingCustomQ, setAddingCustomQ] = useState(false);
+  const [customQPrompt, setCustomQPrompt] = useState('');
+  const [customQOptions, setCustomQOptions] = useState('');
+  const [customQAnswer, setCustomQAnswer] = useState('');
+  const [customQExplain, setCustomQExplain] = useState('');
+
+  const handleAddOwnQuizQuestion = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!customQPrompt.trim() || !customQAnswer.trim()) return;
+    const opts = customQOptions
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .slice(0, 6);
+    const newQ: QuizQuestion = {
+      id: safeId('cq'),
+      type: opts.length >= 2 ? 'mcq' : 'conceptual',
+      question: customQPrompt.trim().slice(0, 500),
+      options: opts.length >= 2 ? opts : undefined,
+      answer: customQAnswer.trim().slice(0, 200),
+      hint: '',
+      explanation: customQExplain.trim().slice(0, 500) || `Verified answer: ${customQAnswer.trim()}`,
+      topic: quizTopic.trim() || 'Custom Practice',
+    };
+    setQuestions((prev) => [...prev, newQ]);
+    setSubmitted(false);
+    setCustomQPrompt('');
+    setCustomQOptions('');
+    setCustomQAnswer('');
+    setCustomQExplain('');
+    setAddingCustomQ(false);
+  };
+
   useEffect(() => {
     if (initialTopic) {
       setQuizSubject(initialTopic.subject);
@@ -251,9 +291,10 @@ export const PracticeToolsView: React.FC<PracticeToolsViewProps> = ({
     setSubmitted(false);
     setAnswers({});
     try {
+      const headers = await buildApiHeaders({ 'Content-Type': 'application/json' });
       const res = await fetch('/api/quiz/generate', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           subject: quizSubject,
           topic: quizTopic,
@@ -264,6 +305,8 @@ export const PracticeToolsView: React.FC<PracticeToolsViewProps> = ({
           count: 5,
         }),
       });
+      const quota = extractQuotaFromResponse(res);
+      if (quota) onQuotaUpdate?.(quota);
       const data = await res.json();
       if (!res.ok || !Array.isArray(data.questions)) {
         throw new Error(data?.error || 'Could not generate quiz.');
@@ -327,9 +370,10 @@ export const PracticeToolsView: React.FC<PracticeToolsViewProps> = ({
     setAiToolResult('');
     setToolSaved(false);
     try {
+      const headers = await buildApiHeaders({ 'Content-Type': 'application/json' });
       const res = await fetch('/api/tools/ai', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           tool: aiToolId,
           prompt: aiToolPrompt.trim(),
@@ -338,6 +382,8 @@ export const PracticeToolsView: React.FC<PracticeToolsViewProps> = ({
           board: profile.board,
         }),
       });
+      const quota = extractQuotaFromResponse(res);
+      if (quota) onQuotaUpdate?.(quota);
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || 'Tool request failed.');
       setAiToolResult(data.text || '');
@@ -634,6 +680,65 @@ export const PracticeToolsView: React.FC<PracticeToolsViewProps> = ({
               <span>{quizLoading ? 'Building...' : 'Generate Quiz'}</span>
             </button>
           </form>
+
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
+              Generate with AI or add your own custom questions anytime (even offline).
+            </span>
+            <button
+              type="button"
+              onClick={() => setAddingCustomQ((v) => !v)}
+              className="pt-btn pt-btn-gold text-xs shrink-0"
+            >
+              {addingCustomQ ? <X className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+              <span>{addingCustomQ ? 'Cancel' : 'Add Own Question'}</span>
+            </button>
+          </div>
+
+          {addingCustomQ && (
+            <form onSubmit={handleAddOwnQuizQuestion} className="pt-card p-5 space-y-3">
+              <span className="pt-label" style={{ color: 'var(--accent)' }}>
+                Add Your Own Practice Question
+              </span>
+              <input
+                type="text"
+                value={customQPrompt}
+                onChange={(e) => setCustomQPrompt(e.target.value)}
+                placeholder="Question prompt (e.g., What is the SI unit of electric current?)"
+                className="pt-input text-xs"
+                required
+              />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <input
+                  type="text"
+                  value={customQOptions}
+                  onChange={(e) => setCustomQOptions(e.target.value)}
+                  placeholder="Optional MCQ choices separated by commas (e.g., Volt, Ampere, Ohm, Watt)"
+                  className="pt-input text-xs"
+                />
+                <input
+                  type="text"
+                  value={customQAnswer}
+                  onChange={(e) => setCustomQAnswer(e.target.value)}
+                  placeholder="Correct answer (e.g., Ampere)"
+                  className="pt-input text-xs"
+                  required
+                />
+              </div>
+              <input
+                type="text"
+                value={customQExplain}
+                onChange={(e) => setCustomQExplain(e.target.value)}
+                placeholder="Step-by-step explanation (optional)"
+                className="pt-input text-xs"
+              />
+              <div className="flex justify-end">
+                <button type="submit" className="pt-btn pt-btn-primary text-xs">
+                  Add to Quiz
+                </button>
+              </div>
+            </form>
+          )}
 
           {quizError && (
             <div

@@ -1,0 +1,32 @@
+{
+  "name": "VidyaMitra — AI Learning Companion",
+  "short_name": "VidyaMitra",
+  "description": "Multilingual AI personal tutor with step-by-step KaTeX math solutions, handwritten OCR, live whiteboard canvas, STEM simulations, and offline study vault.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#131314",
+  "theme_color": "#131314",
+  "categories": ["education", "productivity", "utilities"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.svg",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}
