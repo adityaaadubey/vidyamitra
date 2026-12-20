@@ -1110,7 +1110,7 @@ export default function App() {
                 type="button"
                 onClick={handleStartNewChat}
                 className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer"
-                title="VidyaMitra · Gemini 3.8 Flash"
+                title="VidyaMitra"
               >
                 <VidyaMitraLogoMark px={22} />
                 <span
@@ -1118,12 +1118,6 @@ export default function App() {
                   style={{ fontFamily: 'var(--font-display)', color: 'var(--text-primary)' }}
                 >
                   VidyaMitra
-                </span>
-                <span
-                  className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium"
-                  style={{ background: 'var(--pill)', color: 'var(--text-secondary)' }}
-                >
-                  3.8 Flash
                 </span>
               </button>
             </div>
